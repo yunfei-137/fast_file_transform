@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>近传 · 局域网文件传输</title>
+<style>
+  :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; color: #172033; background: #f1f4f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  header, main { margin-inline: auto; width: min(100% - 36px, 820px); }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 72px; border-bottom: 1px solid #dbe3ee; }
+  header strong { font-size: 22px; font-weight: 680; letter-spacing: -.03em; }
+  #connection { color: #58677d; font-size: 14px; }
+  #connection[data-paired="true"] { color: #16764b; }
+  main { padding-block: 28px; }
+  h1 { font-size: clamp(28px, 5vw, 42px); letter-spacing: -.045em; margin: 0 0 17px; }
+  h2 { margin: 0; font-size: 19px; font-weight: 650; }
+  p { line-height: 1.6; }
+  .muted { color: #596a81; font-size: 14px; }
+  .card { background: #fff; border-radius: 22px; padding: clamp(19px, 4vw, 30px); margin-bottom: 14px; border: 1px solid #e0e7f0; }
+  #pair-card { width: min(100%, 460px); margin: 16px auto; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .spaced { justify-content: space-between; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  label { display: block; font-size: 14px; margin: 17px 0 8px; }
+  input, button, a.download { font: inherit; }
+  #key { width: 100%; padding: 13px 14px; border: 1px solid #cfdaea; border-radius: 13px; background: #f8fafc; color: inherit; font: 650 26px ui-monospace, monospace; letter-spacing: .23em; }
+  .check { display: flex; align-items: center; gap: 9px; min-height: 32px; cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: #235bcb; }
+  #pair-button, #continue { width: 100%; margin-top: 10px; }
+  button, a.download { min-height: 44px; padding: 10px 17px; border: 1px solid transparent; border-radius: 13px; background: #235bcb; color: #fff; cursor: pointer; font-weight: 600; }
+  button:disabled { opacity: .52; cursor: default; }
+  button.secondary, a.download { background: #edf3ff; color: #244d9b; }
+  button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #5e92ef; outline-offset: 3px; }
+  a.download { text-decoration: none; padding: 9px 13px; min-height: 0; font-size: 14px; flex: none; }
+  .drop { border: 1px dashed #aabddd; background: #f8faff; border-radius: 14px; text-align: center; margin-top: 16px; padding: 24px 12px; }
+  .drop.over { background: #e7efff; }
+  .drop p { margin: 8px 0 0; }
+  ul { list-style: none; padding: 0; margin: 8px 0 0; }
+  li { display: flex; justify-content: space-between; gap: 10px; align-items: center; border-bottom: 1px solid #e7edf5; padding-block: 11px; }
+  li:last-child { border-bottom: 0; }
+  li span { overflow-wrap: anywhere; }
+  li small { display: block; margin-top: 4px; color: #596a81; }
+  progress { width: 100%; accent-color: #235bcb; height: 14px; }
+  #transfer-status, #pair-status { overflow-wrap: anywhere; }
+  #file-error, #pair-status { color: #902a28; }
+  details { margin-top: 10px; padding: 8px 3px; }
+  summary { color: #526684; font-size: 14px; cursor: pointer; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; background: #e5ecf6; border-radius: 15px; padding: 5px; }
+  .tabs button { flex: 1; color: #526684; background: transparent; min-height: 37px; padding: 6px 10px; }
+  .tabs button[aria-pressed=true] { background: #fff; color: #233451; box-shadow: 0 1px 4px #17203320; }
+  .field { font: inherit; background: #f7f9fd; color: inherit; border: 1px solid #dce5f2; border-radius: 12px; padding: 10px 12px; width: 100%; }
+  .finder-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 15px 0 8px; }
+  .finder-tools input { flex: 1 1 150px; }
+  #path { min-height: 38px; overflow-wrap: anywhere; }
+  .file-item { gap: 10px; min-width: 0; }
+  .file-item .open-file { display: flex; align-items: center; gap: 10px; text-align: start; flex: 1; min-width: 0; color: inherit; background: transparent; padding: 3px; }
+  .file-item .open-file:hover { background: #f0f5ff; }
+  .file-mark { width: 46px; height: 46px; flex: none; background: #ebf2ff; border-radius: 11px; color: #3463b6; display: grid; place-content: center; overflow: hidden; font-size: 10px; }
+  .file-mark img { display: block; width: 46px; height: 46px; object-fit: cover; }
+  #entries[data-grid=true] { display: grid; grid-template-columns: repeat(auto-fill,minmax(126px,1fr)); gap: 8px; }
+  #entries[data-grid=true] .file-item { flex-direction: column; align-items: stretch; border: 1px solid #e0e7f0; border-radius: 14px; padding: 7px; }
+  #entries[data-grid=true] .open-file { flex-direction: column; text-align: center; justify-content: flex-start; width: 100%; }
+  #entries[data-grid=true] .file-mark, #entries[data-grid=true] .file-mark img { width: 76px; height: 65px; }
+  #entries[data-grid=true] .download { text-align: center; margin-top: auto; }
+  #clipboard-in { min-height: 96px; resize: vertical; }
+  #clipboard-out { min-height: 72px; resize: vertical; }
+  dialog { width: min(720px, 100% - 26px); max-height: 86vh; border: 1px solid #dbe3ef; border-radius: 20px; padding: 18px; color: inherit; box-shadow: 0 12px 45px #17203335; }
+  dialog::backdrop { background: #10213b80; }
+  #preview-name { overflow-wrap: anywhere; }
+  #preview-body img, #preview-body video { display: block; max-width: 100%; max-height: 61vh; margin: 12px auto 0; }
+  #preview-body audio { width: 100%; margin-top: 12px; }
+  #preview-body pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .upload-card { margin-top: 14px; }
+  [hidden] { display: none !important; }
+  @media(max-width: 620px) { .grid { grid-template-columns: 1fr; gap: 0; } main { padding-top: 24px; } }
+</style>
+</head>
+<body>
+<header><strong>近传</strong><span id="connection" role="status">正在连接…</span></header>
+<main>
+  <section class="card" id="pair-card" aria-labelledby="pair-heading" hidden>
+    <h1 id="pair-heading">连接设备</h1>
+    <button type="button" id="continue" hidden>连接已记住的设备</button>
+    <form id="pair-form" hidden>
+      <label for="key">电脑上显示的 6 位临时码</label>
+      <input id="key" type="text" inputmode="numeric" autocomplete="off" maxlength="7" spellcheck="false" required>
+      <label class="check"><input type="checkbox" id="remember" checked>记住这台设备</label>
+      <button type="submit" id="pair-button">连接</button>
+    </form>
+    <p id="pair-status" role="status" hidden></p>
+  </section>
+  <div id="workspace" hidden>
+    <nav class="tabs" aria-label="工作区">
+      <button type="button" data-pane="files-pane" aria-pressed="true">文件</button>
+      <button type="button" data-pane="clipboard-pane" aria-pressed="false">剪贴板</button>
+      <button type="button" data-pane="devices-pane" aria-pressed="false">设备</button>
+    </nav>
+    <div id="files-pane">
+    <section class="card" aria-labelledby="finder-heading">
+      <h2 id="finder-heading">文件浏览</h2>
+      <div class="finder-tools">
+        <button class="secondary" id="outbox-tab" type="button" aria-pressed="true">接收文件</button>
+        <button class="secondary" id="computer-tab" type="button" aria-pressed="false">电脑文件</button>
+        <button class="secondary" id="personal-tab" type="button" aria-pressed="false">发给我的</button>
+        <button class="secondary" id="inbox-tab" type="button" aria-pressed="false">已发送</button>
+        <button class="secondary" id="refresh" aria-label="刷新文件" type="button">刷新</button>
+      </div>
+      <div class="finder-tools">
+        <input class="field" id="search" type="search" placeholder="搜索当前文件夹" aria-label="搜索当前文件夹">
+        <button class="secondary" id="grid-toggle" type="button" aria-pressed="false">网格</button>
+      </div>
+      <div class="row" id="path"><button class="secondary" type="button" id="up" hidden>返回上一级</button><span id="breadcrumb" class="muted"></span></div>
+      <p id="file-error" role="status" hidden></p>
+      <ul id="entries" aria-label="文件列表"></ul>
+    </section>
+    <section class="card upload-card" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">发送文件</h2>
+      <div class="drop" id="drop">
+        <input id="files" type="file" multiple hidden>
+        <button type="button" id="choose">选择文件</button>
+        <p class="muted">可多选，也可拖入文件</p>
+      </div>
+      <ul id="queue" aria-label="上传队列"></ul>
+      <div id="progress-panel" hidden>
+        <p id="transfer-status" role="status"></p>
+        <progress id="progress" max="100" value="0" aria-label="当前文件上传进度"></progress>
+      </div>
+      <div class="row" id="actions" hidden>
+        <button id="send" type="button">开始发送</button>
+        <button id="cancel" type="button" class="secondary" hidden>取消发送</button>
+      </div>
+    </section>
+    </div>
+    <section id="clipboard-pane" class="card" hidden>
+      <h2>剪贴板共享</h2>
+      <p class="muted">发送后，连接到这台主机的已配对设备可以复制文字。</p>
+      <label for="clipboard-in">粘贴要发送的文字</label>
+      <textarea class="field" id="clipboard-in" maxlength="32768"></textarea>
+      <div class="row"><button type="button" id="share-text">发送文字</button><button class="secondary" type="button" id="paste-text">粘贴</button></div>
+      <label for="clipboard-out">收到的文字</label>
+      <textarea class="field" id="clipboard-out" readonly></textarea>
+      <div class="row"><button class="secondary" id="copy-text" type="button">复制</button><button class="secondary" id="clear-text" type="button">清除共享</button></div>
+      <p class="muted" id="clipboard-status" role="status"></p>
+    </section>
+    <section id="devices-pane" class="card" hidden>
+      <h2>历史设备</h2>
+      <ul id="device-history"></ul>
+      <details id="connection-settings">
+      <summary>连接设置</summary>
+      <label class="check"><input type="checkbox" id="auto-connect" checked>打开时自动连接已记住的设备</label>
+      <button class="secondary" id="forget" type="button">忘记此设备</button>
+      <p class="muted" id="device-status" role="status"></p>
+      </details>
+    </section>
+  </div>
+</main>
+<dialog id="preview-dialog" aria-labelledby="preview-name">
+  <div class="row spaced"><h2 id="preview-name"></h2><button class="secondary" id="close-preview" type="button">关闭</button></div>
+  <div id="preview-body"></div>
+</dialog>
+<script>
+  const byId = id => document.getElementById(id);
+  const sizeLabel = value => {
+    let index = 0;
+    const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+    while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
+    return `${index ? value.toFixed(1) : value} ${units[index]}`;
+  };
+  const queue = [];
+  let sending = false;
+  let cancelled = false;
+  let activeRequest;
+  let pane = 'files-pane';
+  let folder = 'outbox';
+  let path = [];
+  let entries = [];
+  let rendered = '';
+  let requestNumber = 0;
+  let previewNumber = 0;
+  window.nearDropFolder = () => folder === 'computer' ? encodeURIComponent(path.join('/')) : null;
+
+  function fileError(message) {
+    byId('file-error').textContent = message;
+    byId('file-error').hidden = !message;
+  }
+
+  async function readLocal(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5500);
+    try { return await fetch(url, { signal: controller.signal }); }
+    finally { clearTimeout(timeout); }
+  }
+
+  function pairMessage(message) {
+    byId('pair-status').textContent = message;
+    byId('pair-status').hidden = !message;
+  }
+
+  function showPairing(paired) {
+    byId('pair-card').hidden = paired;
+    byId('workspace').hidden = !paired;
+    byId('pair-form').hidden = paired;
+    byId('continue').hidden = true;
+    byId('connection').dataset.paired = paired;
+    byId('connection').textContent = paired ? '● 已连接' : '等待连接';
+    if (paired) pairMessage('');
+  }
+
+  function fileRow(file) {
+    const row = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = file.name;
+    const size = document.createElement('small');
+    size.textContent = sizeLabel(file.size);
+    text.append(size);
+    row.append(text);
+    return { row, size };
+  }
+
+  function fileUrl(operation, name) {
+    return `/api/${operation}/${folder}?name=${encodeURIComponent([...path, name].join('/'))}`;
+  }
+
+  function renderFiles(force = false) {
+    const pattern = byId('search').value.toLocaleLowerCase();
+    const signature = JSON.stringify([folder, path, pattern, entries]);
+    if (!force && rendered === signature) return;
+    rendered = signature;
+    byId('up').hidden = path.length === 0;
+    byId('breadcrumb').textContent = [{outbox:'接收文件', computer:'电脑文件', personal:'发给我的', inbox:'已发送'}[folder], ...path].join(' / ');
+    const list = byId('entries');
+    list.replaceChildren();
+    const visible = entries.filter(file => file.name.toLocaleLowerCase().includes(pattern));
+    visible.sort((a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || a.name.localeCompare(b.name));
+    if (!visible.length) {
+      const row = document.createElement('li');
+      row.className = 'muted';
+      row.textContent = pattern ? '没有匹配的文件' : '此文件夹为空';
+      list.append(row);
+    }
+    for (const file of visible) {
+      const row = document.createElement('li');
+      row.className = 'file-item';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'open-file';
+      const mark = document.createElement('span');
+      mark.className = 'file-mark';
+      const label = {folder:'文件夹', image:'图片', audio:'音频', video:'视频', text:'文本', file:'文件'};
+      mark.textContent = label[file.kind] || label.file;
+      if (file.kind === 'image' && file.size <= 48 * 1024 ** 2 && file.size > 0) {
+        const image = document.createElement('img');
+        image.loading = 'lazy';
+        image.alt = '';
+        const fallback = fileUrl('preview', file.name);
+        image.src = fileUrl('thumbnail', file.name);
+        image.onload = () => mark.replaceChildren(image);
+        image.onerror = () => {
+          if (file.size <= 2 * 1024 ** 2 && image.src.includes('/api/thumbnail/')) image.src = fallback;
+          else mark.replaceChildren('图片');
+        };
+        mark.replaceChildren(image);
+      }
+      const title = document.createElement('span');
+      title.textContent = file.name;
+      const size = document.createElement('small');
+      size.textContent = file.kind === 'folder' ? '文件夹' : sizeLabel(file.size);
+      title.append(size);
+      open.append(mark, title);
+      row.append(open);
+      open.onclick = () => {
+        if (file.kind === 'folder') { path.push(file.name); browse(); }
+        else { showPreview(file); }
+      };
+      if (file.kind !== 'folder') {
+        const link = document.createElement('a');
+        link.className = 'download';
+        link.href = fileUrl('download', file.name);
+        link.download = file.name;
+        link.textContent = '下载';
+        row.append(link);
+      }
+      list.append(row);
+    }
+  }
+
+  function browse() {
+    byId('search').value = '';
+    entries = [];
+    renderFiles();
+    refreshFiles();
+  }
+
+  async function refreshFiles(reportError = true) {
+    const revision = ++requestNumber;
+    try {
+      const response = await readLocal(`/api/browse/${folder}?path=${encodeURIComponent(path.join('/'))}`);
+      if (revision !== requestNumber) return true;
+      if (response.status === 401) { showPairing(false); return false; }
+      if (response.status === 404 && path.length) { path = []; browse(); return false; }
+      if (!response.ok) throw new Error('Failed to list files');
+      const result = await response.json();
+      if (revision !== requestNumber) return true;
+      entries = result;
+      renderFiles();
+      fileError('');
+      showPairing(true);
+      return true;
+    } catch {
+      if (revision !== requestNumber) return false;
+      if (byId('workspace').hidden) {
+        showPairing(false);
+        byId('pair-form').hidden = true;
+        byId('continue').hidden = false;
+        byId('continue').textContent = '重试连接';
+        pairMessage('请确认电脑上的近传已启动。');
+      } else if (reportError) {
+        byId('connection').textContent = '正在重连…';
+        fileError('连接暂时中断，网络恢复后会自动刷新。');
+      }
+      return false;
+    }
+  }
+
+  async function refreshPersonalCount() {
+    try {
+      const response = await readLocal('/api/browse/personal?path=');
+      if (!response.ok) return;
+      const count = (await response.json()).length;
+      byId('personal-tab').textContent = count ? `发给我的 · ${count}` : '发给我的';
+    } catch { /* Keep the previous count while reconnecting. */ }
+  }
+
+  async function showPreview(file) {
+    const revision = ++previewNumber;
+    const area = byId('preview-body');
+    area.replaceChildren();
+    byId('preview-name').textContent = file.name;
+    byId('preview-dialog').showModal();
+    const url = fileUrl('preview', file.name);
+    const note = message => {
+      if (revision !== previewNumber) return;
+      area.textContent = message;
+    };
+    if (file.kind === 'text') {
+      try {
+        const response = await readLocal(url);
+        if (!response.ok) throw new Error();
+        const text = await response.text();
+        if (revision !== previewNumber) return;
+        const excerpt = document.createElement('pre');
+        excerpt.textContent = text;
+        if (file.size > 128 * 1024) excerpt.textContent += '\n… 仅预览前 128 KiB';
+        area.append(excerpt);
+      } catch { note('无法加载文字预览。'); }
+    } else if (['image','audio','video'].includes(file.kind)) {
+      const media = document.createElement(file.kind === 'image' ? 'img' : file.kind);
+      if (file.kind === 'image') media.alt = file.name;
+      else { media.controls = true; media.preload = 'metadata'; media.playsInline = true; }
+      media.onerror = () => note('此文件无法在当前设备上预览，可以下载查看。');
+      media.src = url;
+      area.append(media);
+    } else {
+      note(`大小 ${sizeLabel(file.size)}。此格式可以下载后打开。`);
+    }
+  }
+
+  byId('close-preview').onclick = () => byId('preview-dialog').close();
+  byId('preview-dialog').onclose = () => { ++previewNumber; byId('preview-body').replaceChildren(); };
+  for (const name of ['inbox', 'outbox', 'computer', 'personal']) {
+    byId(`${name}-tab`).onclick = () => {
+      folder = name;
+      path = [];
+      for (const tab of ['inbox', 'outbox', 'computer', 'personal']) byId(`${tab}-tab`).setAttribute('aria-pressed', tab === name);
+      browse();
+    };
+  }
+  byId('search').oninput = () => renderFiles();
+  byId('up').onclick = () => { path.pop(); browse(); };
+  byId('grid-toggle').onclick = event => {
+    const grid = byId('entries').dataset.grid !== 'true';
+    byId('entries').dataset.grid = grid;
+    event.target.setAttribute('aria-pressed', grid);
+    event.target.textContent = grid ? '列表' : '网格';
+  };
+
+  async function readClipboard() {
+    try {
+      const response = await readLocal('/api/clipboard');
+      if (!response.ok) return;
+      const value = await response.text();
+      if (document.activeElement !== byId('clipboard-out')) byId('clipboard-out').value = value;
+      byId('copy-text').disabled = value.length === 0;
+    } catch { byId('clipboard-status').textContent = '连接暂时中断。'; }
+  }
+
+  async function shareClipboard(value) {
+    if (new TextEncoder().encode(value).length > 32 * 1024) {
+      byId('clipboard-status').textContent = '文字最长 32 KiB。';
+      return;
+    }
+    try {
+      const result = await fetch('/api/clipboard', {method:'POST', headers:{'X-Share-Clipboard':'1'}, body:value});
+      if (!result.ok) throw new Error();
+      byId('clipboard-out').value = value;
+      byId('clipboard-status').textContent = value ? '文字已共享。' : '共享已清除。';
+      await readClipboard();
+    } catch { byId('clipboard-status').textContent = '共享失败，请检查连接后重试。'; }
+  }
+
+  byId('share-text').onclick = () => {
+    if (byId('clipboard-in').value) shareClipboard(byId('clipboard-in').value);
+  };
+  byId('paste-text').onclick = async () => {
+    try {
+      if (!navigator.clipboard?.readText) throw new Error();
+      byId('clipboard-in').value = await navigator.clipboard.readText();
+    } catch {
+      byId('clipboard-in').focus();
+      byId('clipboard-status').textContent = '请使用系统菜单或键盘粘贴。';
+    }
+  };
+  byId('clear-text').onclick = () => shareClipboard('');
+  byId('copy-text').onclick = async () => {
+    const field = byId('clipboard-out');
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(field.value);
+      else {
+        field.focus();
+        field.select();
+        if (!document.execCommand('copy')) throw new Error();
+      }
+      byId('clipboard-status').textContent = '已复制。';
+    } catch {
+      field.focus();
+      field.select();
+      byId('clipboard-status').textContent = '已选中文字，可使用系统菜单复制。';
+    }
+  };
+
+  async function readDevices() {
+    try {
+      const response = await readLocal('/api/devices');
+      if (!response.ok) throw new Error();
+      const devices = await response.json();
+      const list = byId('device-history');
+      list.replaceChildren();
+      devices.sort((a, b) => Number(b.current) - Number(a.current) || b.added - a.added);
+      for (const device of devices) {
+        const row = document.createElement('li');
+        const name = document.createElement('span');
+        name.textContent = (device.name || (device.platform === 'Device' ? '已记住的设备' : device.platform)) + (device.current ? ' · 当前设备' : '');
+        row.append(name);
+        if (device.added) {
+          const date = document.createElement('small');
+          date.textContent = new Date(device.added * 1000).toLocaleDateString();
+          row.append(date);
+        }
+        list.append(row);
+      }
+      if (!devices.length) list.textContent = '暂无已记住的设备';
+    } catch { byId('device-status').textContent = '暂时无法读取设备记录。'; }
+  }
+
+  for (const tab of document.querySelectorAll('[data-pane]')) {
+    tab.onclick = () => {
+      pane = tab.dataset.pane;
+      for (const item of document.querySelectorAll('[data-pane]')) {
+        const active = item === tab;
+        item.setAttribute('aria-pressed', active);
+        byId(item.dataset.pane).hidden = !active;
+      }
+      if (pane === 'files-pane') refreshFiles();
+      if (pane === 'clipboard-pane') readClipboard();
+      if (pane === 'devices-pane') readDevices();
+    };
+  }
+
+  byId('pair-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const key = byId('key').value.replace(/\s/g, '');
+    pairMessage('');
+    if (!/^\d{6}$/.test(key)) {
+      pairMessage('请输入电脑上显示的 6 位临时码。');
+      return;
+    }
+    byId('pair-button').disabled = true;
+    try {
+      const response = await fetch('/api/pair', {method: 'POST', headers: {
+        'X-Transfer-Code': key, 'X-Remember-Device': byId('remember').checked ? '1' : '0'
+      }});
+      if (response.status === 401) throw new Error('临时码不对或已失效，请看电脑上的新码。');
+      if (response.status === 429) throw new Error('尝试次数过多，请 30 秒后重试。');
+      if (!response.ok || !await refreshFiles(false)) throw new Error('无法连接，请重试。');
+      byId('key').value = '';
+      // Finish a document load so app webviews can persist the newly issued cookie immediately.
+      window.location.reload();
+    } catch (error) {
+      pairMessage(error instanceof TypeError ? '电脑无法连接，请确认近传已启动。' : error.message);
+    } finally {
+      byId('pair-button').disabled = false;
+    }
+  });
+
+  byId('auto-connect').onchange = async event => {
+    const toggle = event.target;
+    const desired = toggle.checked;
+    toggle.disabled = true;
+    try {
+      const response = await fetch('/api/preferences', {method:'POST', headers:{'X-Auto-Connect':desired ? '1' : '0'}});
+      if (!response.ok) throw new Error();
+    } catch {
+      toggle.checked = !desired;
+      byId('device-status').textContent = '无法保存自动连接设置，请重试。';
+    } finally {
+      toggle.disabled = false;
+    }
+  };
+  byId('continue').onclick = async () => {
+    pairMessage('');
+    byId('continue').disabled = true;
+    try { await refreshFiles(false); }
+    finally { byId('continue').disabled = false; }
+  };
+  byId('forget').onclick = async () => {
+    if (sending || !window.confirm('忘记后，下次连接需要输入新的临时码。')) return;
+    try {
+      const response = await fetch('/api/forget', {method:'POST', headers:{'X-Forget-Device':'1'}});
+      if (!response.ok) throw new Error();
+      queue.length = 0;
+      drawQueue();
+      byId('clipboard-in').value = '';
+      byId('clipboard-out').value = '';
+      byId('device-history').replaceChildren();
+      byId('progress-panel').hidden = true;
+      showPairing(false);
+      pairMessage('已忘记设备。');
+    } catch {
+      byId('device-status').textContent = '暂时无法忘记设备，请稍后再试。';
+    }
+  };
+
+  function drawQueue() {
+    byId('queue').replaceChildren();
+    for (const item of queue) {
+      const {row, size} = fileRow(item.file);
+      size.textContent += ` · ${item.status}`;
+      if (!sending) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'secondary';
+        remove.textContent = '移除';
+        remove.setAttribute('aria-label', `移除 ${item.file.name}`);
+        remove.onclick = () => { queue.splice(queue.indexOf(item), 1); drawQueue(); };
+        row.append(remove);
+      }
+      byId('queue').append(row);
+    }
+    byId('actions').hidden = queue.length === 0;
+    byId('send').disabled = sending || queue.every(item => item.done);
+    byId('cancel').hidden = !sending;
+    byId('choose').disabled = sending;
+    byId('forget').disabled = sending;
+  }
+
+  function enqueue(files) {
+    if (sending) return;
+    for (const file of files) queue.push({file, folder: window.nearDropFolder(), status: '待发送', done: false});
+    drawQueue();
+  }
+
+  byId('choose').onclick = () => byId('files').click();
+  byId('files').onchange = event => { enqueue(event.target.files); event.target.value = ''; };
+  byId('drop').ondragover = event => { event.preventDefault(); if (!sending) byId('drop').classList.add('over'); };
+  byId('drop').ondragleave = () => byId('drop').classList.remove('over');
+  function dropFiles(event) {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    byId('drop').classList.remove('over');
+    enqueue(event.dataTransfer.files);
+    if (!sending && event.dataTransfer.files.length) byId('send').click();
+  }
+  byId('drop').ondrop = dropFiles;
+  byId('entries').parentElement.addEventListener('dragover', event => {
+    if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }
+  });
+  byId('entries').parentElement.addEventListener('drop', dropFiles);
+  byId('refresh').onclick = () => { refreshFiles(); };
+
+  function upload(file, destination) {
+    return new Promise(resolve => {
+      if (file.size > 64 * 1024 ** 3) { resolve({message: '超过 64 GiB'}); return; }
+      const xhr = new XMLHttpRequest();
+      activeRequest = xhr;
+      const start = performance.now();
+      xhr.open('POST', '/api/upload');
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+      if (destination !== null) xhr.setRequestHeader('X-Target-Folder', destination);
+      xhr.upload.onprogress = event => {
+        const percentage = file.size ? Math.floor(event.loaded / file.size * 100) : 100;
+        const seconds = Math.max((performance.now() - start) / 1000, .1);
+        byId('progress').value = percentage;
+        byId('transfer-status').textContent = `${file.name} · ${percentage}% · ${sizeLabel(event.loaded / seconds)}/s`;
+      };
+      xhr.onload = () => {
+        const errors = {400:'文件名或上传数据无效', 401:'需重新配对', 403:'电脑未允许导入到共享目录', 404:'目标文件夹不存在', 409:'目标目录已有同名文件', 411:'无法获取文件大小', 413:'文件太大', 507:'主机存储空间不足或无法写入'};
+        resolve({ok: xhr.status === 201, unpaired: xhr.status === 401, message: errors[xhr.status] || `上传失败 (${xhr.status})`});
+      };
+      xhr.onerror = () => resolve({message: '连接中断或主机未确认，重试前请刷新收件箱'});
+      xhr.onabort = () => resolve({message: '已取消，刷新收件箱可确认是否已收到'});
+      xhr.send(file);
+    });
+  }
+
+  byId('cancel').onclick = () => { cancelled = true; activeRequest?.abort(); };
+  byId('send').onclick = async () => {
+    if (sending) return;
+    sending = true;
+    cancelled = false;
+    drawQueue();
+    byId('progress-panel').hidden = false;
+    try {
+      for (const item of queue) {
+        if (item.done) continue;
+        item.status = '正在发送';
+        drawQueue();
+        byId('progress').value = 0;
+        byId('transfer-status').textContent = `${item.file.name} · 正在发送`;
+        let result;
+        try { result = await upload(item.file, item.folder); }
+        catch { result = {message: '浏览器无法读取或发送此文件'}; }
+        activeRequest = undefined;
+        item.done = !!result.ok;
+        item.status = result.ok ? '已保存到主机' : result.message;
+        if (result.ok) byId('progress').value = 100;
+        byId('transfer-status').textContent = `${item.file.name} · ${item.status}`;
+        drawQueue();
+        if (cancelled || result.unpaired) break;
+      }
+      await refreshFiles();
+    } finally {
+      sending = false;
+      drawQueue();
+    }
+  };
+  async function openTransfer() {
+    try {
+      const response = await fetch('/api/preferences');
+      if (!response.ok) throw new Error();
+      const preference = await response.json();
+      byId('auto-connect').checked = preference.automatic;
+      if (preference.known && !preference.automatic) {
+        showPairing(false);
+        byId('pair-form').hidden = true;
+        byId('continue').hidden = false;
+        return;
+      }
+    } catch { /* A file refresh can display the connection error and retry action. */ }
+    await refreshFiles(false);
+  }
+  openTransfer();
+  let refreshing = false;
+  setInterval(async () => {
+    if (refreshing || document.hidden || byId('workspace').hidden) return;
+    refreshing = true;
+    try {
+      if (pane === 'files-pane') await Promise.all([refreshFiles(), refreshPersonalCount()]);
+      else if (pane === 'clipboard-pane') await readClipboard();
+    } finally { refreshing = false; }
+  }, 4000);
+</script>
+</body>
+</html>
